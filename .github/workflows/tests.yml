@@ -5,12 +5,8 @@ on:
 
 jobs:
   tests:
-    name: PHP ${{ matrix.php-version }}
+    name: PHP 8.4
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        php-version: ['8.4', '8.6']
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -18,7 +14,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ matrix.php-version }}
+          php-version: '8.4'
           extensions: mbstring, pdo_sqlite
           coverage: none
 

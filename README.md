@@ -33,7 +33,7 @@ Aplikasi katalog peralatan kantor berbasis **Laravel 13**, **MySQL/MariaDB**, Bl
 
 ## Kebutuhan Sistem
 
-- PHP **8.3+** (ekstensi: `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `bcmath`)
+- PHP **8.4.1+** (ekstensi: `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`, `bcmath`)
 - Composer 2
 - MySQL **8+** atau MariaDB **10.6+**
 - Node.js **20+** dan npm
