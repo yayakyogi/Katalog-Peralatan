@@ -118,6 +118,51 @@ it('mengembalikan image_url di API (null jika tanpa gambar)', function () {
         ->assertJsonFragment(['id' => $withoutImage->id, 'image_url' => null]);
 });
 
+it('menyimpan gambar baru ke disk R2 dan menggunakan URL publiknya', function () {
+    config([
+        'filesystems.equipment_images_disk' => 'r2',
+    ]);
+    Storage::fake('r2', ['url' => 'https://images.example.com']);
+
+    $this->post(route('equipment.store'), equipmentPayload($this->category, [
+        'image' => UploadedFile::fake()->image('monitor.jpg'),
+    ]))->assertRedirect(route('equipment.index'));
+
+    $equipment = Equipment::firstWhere('code', 'IMG-001');
+
+    expect($equipment->image_disk)->toBe('r2')
+        ->and($equipment->image_url)->toBe('https://images.example.com/'.$equipment->image_path);
+    Storage::disk('r2')->assertExists($equipment->image_path);
+});
+
+it('keeps legacy images on the public disk when R2 is selected', function () {
+    $path = UploadedFile::fake()->image('lama.jpg')->store('equipment', 'public');
+    $equipment = Equipment::factory()->for($this->category)->create(['image_path' => $path]);
+    config(['filesystems.equipment_images_disk' => 'r2']);
+    Storage::fake('r2');
+
+    expect($equipment->image_url)->toBe(asset('storage/'.$path));
+
+    $this->put(route('equipment.update', $equipment), equipmentPayload($this->category, [
+        'code' => $equipment->code,
+        'image' => UploadedFile::fake()->image('baru.jpg'),
+    ]))->assertSessionHasNoErrors();
+
+    $updated = $equipment->fresh();
+
+    expect($updated->image_disk)->toBe('r2');
+    Storage::disk('public')->assertMissing($path);
+    Storage::disk('r2')->assertExists($updated->image_path);
+
+    $this->put(route('equipment.update', $equipment), equipmentPayload($this->category, [
+        'code' => $equipment->code,
+        'remove_image' => '1',
+    ]))->assertSessionHasNoErrors();
+
+    expect($equipment->fresh()->image_path)->toBeNull();
+    Storage::disk('r2')->assertMissing($updated->image_path);
+});
+
 it('menolak upload gambar dari viewer dengan 403', function () {
     $this->actingAs(User::factory()->viewer()->create())
         ->post(route('equipment.store'), equipmentPayload($this->category, [

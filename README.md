@@ -102,6 +102,21 @@ Seeder akan membuat:
 - 4 kategori: Elektronik, Furnitur, ATK, Perangkat IT
 - 7 contoh data peralatan
 
+## Penyimpanan Gambar di Cloudflare R2
+
+Pasang kredensial S3 API dari Cloudflare R2 di `.env`, lalu atur:
+
+```dotenv
+EQUIPMENT_IMAGE_DISK=r2
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_ACCOUNT_ID=...
+R2_BUCKET=nama-bucket
+PUBLIC_ASSET_BASE_URL=https://domain-publik-bucket-anda
+```
+
+Endpoint S3 dibentuk dari `R2_ACCOUNT_ID`; `PUBLIC_ASSET_BASE_URL` harus berisi URL publik R2 atau custom domain agar browser bisa menampilkan gambar. Aktifkan akses publik pada bucket. Jalankan `php artisan migrate` untuk menambahkan metadata disk gambar. Gambar lama tetap menggunakan disk `public`; upload baru memakai disk yang dipilih `EQUIPMENT_IMAGE_DISK`. Nilai default `public` mempertahankan penyimpanan lokal.
+
 ## Menjalankan Aplikasi
 
 ```bash
@@ -141,7 +156,7 @@ Test fitur utama ada di `tests/Feature`:
 |---|---|
 | `users` | kolom bawaan Breeze + `role` ENUM(`admin`, `viewer`) default `viewer` |
 | `categories` | `id`, `name` (unik), timestamps |
-| `equipment` | `id`, `code` (**UNIQUE**), `name`, `image_path` (nullable, path di disk `public`), `category_id` (FK → `categories.id`, `ON DELETE RESTRICT`), `is_active` (boolean, default `true`), timestamps |
+| `equipment` | `id`, `code` (**UNIQUE**), `name`, `image_path` (nullable), `image_disk` (nullable; default lama memakai `public`), `category_id` (FK → `categories.id`, `ON DELETE RESTRICT`), `is_active` (boolean, default `true`), timestamps |
 
 ## Route
 
