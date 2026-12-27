@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\EquipmentController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
@@ -9,6 +10,7 @@ Route::redirect('/', '/equipment');
 Route::middleware('auth')->group(function () {
     // Tidak ada halaman detail. Otorisasi per aksi: EquipmentController::middleware().
     Route::resource('equipment', EquipmentController::class)->except('show');
+    Route::resource('categories', CategoryController::class)->except('show');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
