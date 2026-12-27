@@ -54,6 +54,7 @@ class EquipmentController extends Controller implements HasMiddleware
         $data = $request->equipmentData();
 
         if ($request->hasFile('image')) {
+            $data['image_disk'] = $this->imageDisk();
             $data['image_path'] = $this->storeImage($request->file('image'));
 
             if (! $data['image_path']) {
@@ -64,11 +65,11 @@ class EquipmentController extends Controller implements HasMiddleware
         try {
             $equipment = Equipment::create($data);
         } catch (UniqueConstraintViolationException) {
-            Equipment::deleteImage($data['image_path'] ?? null);
+            Equipment::deleteImage($data['image_path'] ?? null, $data['image_disk'] ?? null);
 
             return $this->duplicateCodeResponse();
         } catch (QueryException $e) {
-            Equipment::deleteImage($data['image_path'] ?? null);
+            Equipment::deleteImage($data['image_path'] ?? null, $data['image_disk'] ?? null);
             Log::error('Gagal menambah peralatan', ['exception' => $e]);
 
             return back()->withInput()->with('error', 'Peralatan gagal ditambahkan. Silakan coba lagi.');
@@ -90,8 +91,10 @@ class EquipmentController extends Controller implements HasMiddleware
     {
         $data = $request->equipmentData();
         $oldImage = $equipment->image_path;
+        $oldImageDisk = $equipment->image_disk;
 
         if ($request->hasFile('image')) {
+            $data['image_disk'] = $this->imageDisk();
             $data['image_path'] = $this->storeImage($request->file('image'));
 
             if (! $data['image_path']) {
@@ -99,22 +102,24 @@ class EquipmentController extends Controller implements HasMiddleware
             }
         } elseif ($request->boolean('remove_image')) {
             $data['image_path'] = null;
+            $data['image_disk'] = null;
         }
 
-        $imageChanged = array_key_exists('image_path', $data) && $data['image_path'] !== $oldImage;
+        $imageChanged = array_key_exists('image_path', $data)
+            && ($data['image_path'] !== $oldImage || $data['image_disk'] !== $oldImageDisk);
 
         try {
             $equipment->update($data);
         } catch (UniqueConstraintViolationException) {
             if ($imageChanged) {
-                Equipment::deleteImage($data['image_path']);
+                Equipment::deleteImage($data['image_path'], $data['image_disk']);
             }
 
             return $this->duplicateCodeResponse();
         } catch (QueryException $e) {
             // Buang file baru yang sudah terunggah; file lama tetap dipakai.
             if ($imageChanged) {
-                Equipment::deleteImage($data['image_path']);
+                Equipment::deleteImage($data['image_path'], $data['image_disk']);
             }
             Log::error('Gagal mengubah peralatan', ['id' => $equipment->id, 'exception' => $e]);
 
@@ -123,7 +128,7 @@ class EquipmentController extends Controller implements HasMiddleware
 
         // File lama baru dihapus setelah data berhasil disimpan.
         if ($imageChanged) {
-            Equipment::deleteImage($oldImage);
+            Equipment::deleteImage($oldImage, $oldImageDisk);
         }
 
         return to_route('equipment.index')
@@ -141,7 +146,7 @@ class EquipmentController extends Controller implements HasMiddleware
                 ->with('error', "Peralatan \"{$equipment->name}\" gagal dihapus. Silakan coba lagi.");
         }
 
-        Equipment::deleteImage($equipment->image_path);
+        Equipment::deleteImage($equipment->image_path, $equipment->image_disk);
 
         return to_route('equipment.index')
             ->with('success', "Peralatan \"{$equipment->name}\" berhasil dihapus.");
@@ -157,12 +162,14 @@ class EquipmentController extends Controller implements HasMiddleware
         return back()->withInput()->withErrors(['code' => EquipmentRequest::DUPLICATE_CODE_MESSAGE]);
     }
 
-    /**
-     * Simpan gambar ke disk "public" dengan nama acak; kembalikan path, atau null jika gagal.
-     */
+    private function imageDisk(): string
+    {
+        return (string) config('filesystems.equipment_images_disk', 'public');
+    }
+
     private function storeImage(UploadedFile $file): ?string
     {
-        return $file->store('equipment', 'public') ?: null;
+        return $file->store('equipment', $this->imageDisk()) ?: null;
     }
 
     /**

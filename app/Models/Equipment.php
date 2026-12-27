@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
 #[Table('equipment')]
-#[Fillable(['code', 'name', 'image_path', 'category_id', 'is_active'])]
+#[Fillable(['code', 'name', 'image_path', 'image_disk', 'category_id', 'is_active'])]
 class Equipment extends Model
 {
     /** @use HasFactory<EquipmentFactory> */
@@ -42,22 +42,28 @@ class Equipment extends Model
      */
     protected function imageUrl(): Attribute
     {
-        // asset() mengikuti host & port request saat ini, jadi URL tetap benar
-        // walaupun aplikasi tidak dibuka di APP_URL (mis. port 8001).
         return Attribute::get(
-            fn (): ?string => $this->image_path
-                ? asset('storage/'.$this->image_path)
-                : null,
+            function (): ?string {
+                if (! $this->image_path) {
+                    return null;
+                }
+
+                $disk = $this->image_disk ?: 'public';
+
+                return $disk === 'public'
+                    ? asset('storage/'.$this->image_path)
+                    : Storage::disk($disk)->url($this->image_path);
+            },
         );
     }
 
     /**
-     * Hapus file gambar dari disk "public" (jika ada).
+     * Hapus file gambar dari disk-nya (atau disk "public" untuk data lama).
      */
-    public static function deleteImage(?string $path): void
+    public static function deleteImage(?string $path, ?string $disk = null): void
     {
         if ($path) {
-            Storage::disk('public')->delete($path);
+            Storage::disk($disk ?: 'public')->delete($path);
         }
     }
 
