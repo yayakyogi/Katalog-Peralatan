@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use Database\Factories\EquipmentFactory;
+use App\Enums\EquipmentStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
 #[Table('equipment')]
-#[Fillable(['code', 'name', 'image_path', 'image_disk', 'category_id', 'is_active'])]
+#[Fillable(['code', 'name', 'image_path', 'image_disk', 'category_id', 'location_id', 'department_id', 'responsible_user_id', 'status'])]
 class Equipment extends Model
 {
     /** @use HasFactory<EquipmentFactory> */
@@ -22,7 +22,7 @@ class Equipment extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'is_active' => true,
+        'status' => EquipmentStatus::Available->value,
     ];
 
     /**
@@ -31,7 +31,7 @@ class Equipment extends Model
     protected function casts(): array
     {
         return [
-            'is_active' => 'boolean',
+            'status' => EquipmentStatus::class,
         ];
     }
 
@@ -73,5 +73,29 @@ class Equipment extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * @return BelongsTo<Department, $this>
+     */
+    public function department(): BelongsTo
+    {
+        return $this->belongsTo(Department::class);
+    }
+
+    /**
+     * @return BelongsTo<Location, $this>
+     */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(Location::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function responsibleUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responsible_user_id');
     }
 }

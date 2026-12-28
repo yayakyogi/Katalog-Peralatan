@@ -2,11 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EquipmentStatus;
 use App\Http\Requests\EquipmentRequest;
 use App\Http\Requests\StoreEquipmentRequest;
 use App\Http\Requests\UpdateEquipmentRequest;
 use App\Models\Category;
+use App\Models\Department;
 use App\Models\Equipment;
+use App\Models\Location;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -46,6 +51,10 @@ class EquipmentController extends Controller implements HasMiddleware
         return view('equipment.create', [
             'equipment' => new Equipment,
             'categories' => $this->categoryOptions(),
+            'locations' => $this->locationOptions(),
+            'departments' => $this->departmentOptions(),
+            'responsibleUsersByDepartment' => $this->responsibleUsersByDepartment(),
+            'statuses' => EquipmentStatus::cases(),
         ]);
     }
 
@@ -84,6 +93,10 @@ class EquipmentController extends Controller implements HasMiddleware
         return view('equipment.edit', [
             'equipment' => $equipment,
             'categories' => $this->categoryOptions(),
+            'locations' => $this->locationOptions($equipment),
+            'departments' => $this->departmentOptions($equipment),
+            'responsibleUsersByDepartment' => $this->responsibleUsersByDepartment($equipment),
+            'statuses' => EquipmentStatus::cases(),
         ]);
     }
 
@@ -178,5 +191,61 @@ class EquipmentController extends Controller implements HasMiddleware
     private function categoryOptions(): Collection
     {
         return Category::orderBy('name')->pluck('name', 'id');
+    }
+
+    /**
+     * @return Collection<int, Location>
+     */
+    private function locationOptions(?Equipment $equipment = null): Collection
+    {
+        $query = Location::query()->where('is_active', true);
+
+        if ($equipment?->location_id !== null) {
+            $query->orWhereKey($equipment->location_id);
+        }
+
+        return $query->orderBy('name')->get();
+    }
+
+    /**
+     * @return Collection<int, Department>
+     */
+    private function departmentOptions(?Equipment $equipment = null): Collection
+    {
+        $query = Department::query()->where('is_active', true);
+
+        if ($equipment?->department_id !== null) {
+            $query->orWhereKey($equipment->department_id);
+        }
+
+        return $query->orderBy('name')->get();
+    }
+
+    /**
+     * @return array<int|string, list<array{id: int, name: string, email: string}>>
+     */
+    private function responsibleUsersByDepartment(?Equipment $equipment = null): array
+    {
+        return User::query()
+            ->whereNotNull('department_id')
+            ->where(function (Builder $query) use ($equipment): void {
+                $query->whereHas('department', fn (Builder $query) => $query->where('is_active', true));
+
+                if ($equipment?->responsible_user_id !== null) {
+                    $query->orWhereKey($equipment->responsible_user_id);
+                }
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'department_id'])
+            ->groupBy('department_id')
+            ->map(fn (Collection $users): array => $users
+                ->map(fn (User $user): array => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                ])
+                ->values()
+                ->all())
+            ->all();
     }
 }

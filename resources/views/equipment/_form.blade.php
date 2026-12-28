@@ -8,7 +8,17 @@
     </div>
 @endif
 
-<form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="space-y-6" x-data="{ submitting: false }" @submit="submitting = true" novalidate>
+<form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="space-y-6"
+      x-data="{
+          submitting: false,
+          usersByDepartment: @js($responsibleUsersByDepartment),
+          departmentId: @js((string) old('department_id', $equipment->department_id)),
+          responsibleUserId: @js((string) old('responsible_user_id', $equipment->responsible_user_id)),
+          get departmentUsers() {
+              return this.usersByDepartment[this.departmentId] || [];
+          },
+      }"
+      @submit="submitting = true" novalidate>
     @csrf
     @method($method)
 
@@ -108,18 +118,68 @@
     </div>
 
     <div>
-        {{-- Hidden input agar checkbox yang tidak dicentang tetap mengirim nilai 0 --}}
-        <input type="hidden" name="is_active" value="0">
-        <label for="is_active" class="flex cursor-pointer items-start gap-3">
-            <input id="is_active" name="is_active" type="checkbox" value="1"
-                   class="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-                   @checked((bool) old('is_active', $equipment->is_active))>
-            <span>
-                <span class="block text-sm font-medium text-gray-700">Aktif</span>
-                <span class="block text-xs text-gray-500">Hilangkan centang jika peralatan sudah tidak digunakan.</span>
-            </span>
-        </label>
-        <x-input-error :messages="$errors->get('is_active')" class="mt-2" />
+        <x-input-label for="location_id" value="Lokasi (opsional)" />
+        <select id="location_id" name="location_id"
+                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-brand-500 focus:ring-brand-500">
+            <option value="">— Belum ditentukan —</option>
+            @foreach ($locations as $location)
+                <option value="{{ $location->id }}" @selected((string) old('location_id', $equipment->location_id) === (string) $location->id)>
+                    {{ $location->name }}@unless ($location->is_active) (nonaktif — lokasi saat ini)@endunless
+                </option>
+            @endforeach
+        </select>
+        <x-input-error :messages="$errors->get('location_id')" class="mt-2" />
+    </div>
+
+    <div>
+        <x-input-label for="status" value="Status Peralatan" />
+        <select id="status" name="status" required
+                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-brand-500 focus:ring-brand-500">
+            @foreach ($statuses as $status)
+                <option value="{{ $status->value }}" @selected(old('status', $equipment->status->value) === $status->value)>
+                    {{ $status->label() }}
+                </option>
+            @endforeach
+        </select>
+        <x-input-error :messages="$errors->get('status')" class="mt-2" />
+    </div>
+
+    <div>
+        <x-input-label for="department_id" value="Departemen" />
+        <select id="department_id" name="department_id"
+                x-model="departmentId"
+                @change="responsibleUserId = ''"
+                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-brand-500 focus:ring-brand-500">
+            <option value="">— Tanpa departemen —</option>
+            @foreach ($departments as $department)
+                <option value="{{ $department->id }}" @selected((string) old('department_id', $equipment->department_id) === (string) $department->id)>
+                    {{ $department->name }}@unless ($department->is_active) (nonaktif — penugasan saat ini)@endunless
+                </option>
+            @endforeach
+        </select>
+        <p class="mt-1 text-xs text-gray-500">Pilih departemen sebelum menentukan penanggung jawab.</p>
+        <x-input-error :messages="$errors->get('department_id')" class="mt-2" />
+    </div>
+
+    <div>
+        <x-input-label for="responsible_user_id" value="Penanggung Jawab (opsional)" />
+        <template x-if="!departmentId">
+            <input type="hidden" name="responsible_user_id" value="">
+        </template>
+        <select id="responsible_user_id" name="responsible_user_id"
+                x-model="responsibleUserId"
+                :disabled="!departmentId"
+                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-brand-500 focus:ring-brand-500 disabled:cursor-not-allowed disabled:bg-gray-100">
+            <option value="" x-text="departmentId ? '— Tanpa penanggung jawab —' : '— Pilih departemen terlebih dahulu —'"></option>
+            <template x-for="user in departmentUsers" :key="user.id">
+                <option :value="user.id" x-text="`${user.name} (${user.email})`"></option>
+            </template>
+        </select>
+        <p class="mt-1 text-xs text-gray-500">Daftar hanya menampilkan pengguna dari departemen yang dipilih.</p>
+        <p x-cloak x-show="departmentId && departmentUsers.length === 0" class="mt-1 text-xs text-amber-700">
+            Belum ada pengguna dengan departemen ini.
+        </p>
+        <x-input-error :messages="$errors->get('responsible_user_id')" class="mt-2" />
     </div>
 
     <div class="flex flex-col-reverse gap-3 border-t border-gray-200 pt-6 sm:flex-row sm:justify-end">

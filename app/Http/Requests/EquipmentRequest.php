@@ -2,8 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\EquipmentStatus;
+use App\Models\Equipment;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Dasar bersama untuk Store/UpdateEquipmentRequest: pesan & nama atribut
@@ -44,7 +48,15 @@ abstract class EquipmentRequest extends FormRequest
             'category_id.required' => 'Kategori wajib dipilih.',
             'category_id.integer' => 'Kategori tidak valid.',
             'category_id.exists' => 'Kategori yang dipilih tidak ditemukan.',
-            'is_active.boolean' => 'Status aktif tidak valid.',
+            'location_id.integer' => 'Lokasi tidak valid.',
+            'location_id.exists' => 'Lokasi yang dipilih tidak ditemukan atau sudah dinonaktifkan.',
+            'department_id.required_with' => 'Departemen wajib dipilih jika penanggung jawab ditentukan.',
+            'department_id.integer' => 'Departemen tidak valid.',
+            'department_id.exists' => 'Departemen yang dipilih tidak ditemukan atau sudah dinonaktifkan.',
+            'responsible_user_id.integer' => 'Penanggung jawab tidak valid.',
+            'responsible_user_id.exists' => 'Penanggung jawab harus berasal dari departemen yang dipilih.',
+            'status.required' => 'Status peralatan wajib dipilih.',
+            'status.in' => 'Status peralatan yang dipilih tidak valid.',
             'image.uploaded' => 'Gambar gagal diunggah. Pastikan ukurannya maksimal 2 MB.',
             'image.image' => 'File harus berupa gambar.',
             'image.mimes' => 'Gambar harus berformat JPG, PNG, atau WEBP.',
@@ -62,8 +74,41 @@ abstract class EquipmentRequest extends FormRequest
             'code' => 'kode',
             'name' => 'nama peralatan',
             'category_id' => 'kategori',
-            'is_active' => 'status aktif',
+            'location_id' => 'lokasi',
+            'department_id' => 'departemen',
+            'responsible_user_id' => 'penanggung jawab',
+            'status' => 'status peralatan',
             'image' => 'gambar',
+        ];
+    }
+
+    /**
+     * @return array<int, \Closure(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $equipment = $this->route('equipment');
+
+                if (! $equipment instanceof Equipment
+                    || $validator->errors()->hasAny(['department_id', 'responsible_user_id'])
+                    || (int) $this->input('department_id') !== $equipment->department_id
+                    || $equipment->department?->is_active !== false) {
+                    return;
+                }
+
+                $responsibleUserId = $this->input('responsible_user_id');
+
+                if ($responsibleUserId !== null
+                    && $responsibleUserId !== ''
+                    && (string) $responsibleUserId !== (string) $equipment->responsible_user_id) {
+                    $validator->errors()->add(
+                        'responsible_user_id',
+                        'Departemen nonaktif. Aktifkan kembali sebelum mengganti penanggung jawab.',
+                    );
+                }
+            },
         ];
     }
 
@@ -74,10 +119,40 @@ abstract class EquipmentRequest extends FormRequest
      */
     protected function baseRules(): array
     {
+        $equipment = $this->route('equipment');
+        $locationExists = Rule::exists('locations', 'id')
+            ->where(function ($query) use ($equipment): void {
+                $query->where('is_active', true);
+
+                if ($equipment instanceof Equipment && $equipment->location_id !== null) {
+                    $query->orWhere('id', $equipment->location_id);
+                }
+            });
+        $departmentExists = Rule::exists('departments', 'id')
+            ->where(function ($query) use ($equipment): void {
+                $query->where('is_active', true);
+
+                if ($equipment instanceof Equipment && $equipment->department_id !== null) {
+                    $query->orWhere('id', $equipment->department_id);
+                }
+            });
+
         return [
             'name' => ['required', 'string', 'max:150'],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'is_active' => ['boolean'],
+            'location_id' => ['nullable', 'integer', $locationExists],
+            'department_id' => [
+                'nullable',
+                'required_with:responsible_user_id',
+                'integer',
+                $departmentExists,
+            ],
+            'responsible_user_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->where('department_id', $this->input('department_id')),
+            ],
+            'status' => ['required', 'string', Rule::in(EquipmentStatus::values())],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }

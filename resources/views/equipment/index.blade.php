@@ -10,7 +10,7 @@
             editUrl: @js(route('equipment.edit', ['equipment' => '__ID__'])),
             destroyUrl: @js(route('equipment.destroy', ['equipment' => '__ID__'])),
         })"
-        class="mx-auto max-w-7xl px-4 py-8 sm:px-8"
+        class="px-4 py-8 sm:px-8"
     >
         {{-- Judul --}}
         <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -33,28 +33,73 @@
 
         {{-- Pencarian + filter kategori --}}
         <div x-show="status === 'ready' && items.length > 0" x-cloak
-             class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div class="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:pb-0">
-                <div class="inline-flex gap-1 rounded-xl border border-gray-200 bg-white p-1" role="tablist" aria-label="Filter kategori">
-                    <template x-for="category in ['Semua', ...categories]" :key="category">
-                        <button type="button" role="tab"
-                                @click="activeCategory = category"
-                                :aria-selected="activeCategory === category"
-                                :class="activeCategory === category ? 'bg-brand-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'"
-                                class="whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                                x-text="category"></button>
-                    </template>
+             class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div class="min-w-0 flex-1 space-y-4">
+                <div class="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 lg:pb-0">
+                    <div class="inline-flex gap-1 rounded-xl border border-gray-200 bg-white p-1" role="tablist" aria-label="Filter kategori">
+                        <template x-for="category in ['Semua', ...categories]" :key="category">
+                            <button type="button" role="tab"
+                                    @click="activeCategory = category"
+                                    :aria-selected="activeCategory === category"
+                                    :class="activeCategory === category ? 'bg-brand-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'"
+                                    class="whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                    x-text="category"></button>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                        <label for="filter-location" class="mb-1 block text-xs font-medium text-gray-600">Lokasi</label>
+                        <select id="filter-location" x-model="activeLocationId"
+                                class="block w-full rounded-lg border-gray-200 bg-white text-sm focus:border-brand-500 focus:ring-brand-500">
+                            <option value="">Semua lokasi</option>
+                            <template x-for="location in locations" :key="location.id">
+                                <option :value="String(location.id)" x-text="location.name"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filter-department" class="mb-1 block text-xs font-medium text-gray-600">Departemen</label>
+                        <select id="filter-department" x-model="activeDepartmentId"
+                                class="block w-full rounded-lg border-gray-200 bg-white text-sm focus:border-brand-500 focus:ring-brand-500">
+                            <option value="">Semua departemen</option>
+                            <template x-for="department in departments" :key="department.id">
+                                <option :value="String(department.id)" x-text="department.name"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filter-responsible-user" class="mb-1 block text-xs font-medium text-gray-600">Penanggung jawab</label>
+                        <select id="filter-responsible-user" x-model="activeResponsibleUserId"
+                                class="block w-full rounded-lg border-gray-200 bg-white text-sm focus:border-brand-500 focus:ring-brand-500">
+                            <option value="">Semua penanggung jawab</option>
+                            <template x-for="user in responsibleUsers" :key="user.id">
+                                <option :value="String(user.id)" x-text="user.name"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="filter-status" class="mb-1 block text-xs font-medium text-gray-600">Status</label>
+                        <select id="filter-status" x-model="activeStatus"
+                                class="block w-full rounded-lg border-gray-200 bg-white text-sm focus:border-brand-500 focus:ring-brand-500">
+                            <option value="">Semua status</option>
+                            <template x-for="statusOption in statuses" :key="statusOption.value">
+                                <option :value="statusOption.value" x-text="statusOption.label"></option>
+                            </template>
+                        </select>
+                    </div>
                 </div>
             </div>
 
-            <div class="relative w-full lg:w-80" role="search">
+            <div class="relative w-full shrink-0 lg:w-80" role="search">
                 <label for="equipment-search" class="sr-only">Cari peralatan</label>
                 <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
                 </svg>
                 {{-- Debounce 300 ms: filter & URL baru diperbarui setelah pengguna berhenti mengetik. --}}
                 <input id="equipment-search" type="search" x-model.debounce.300ms="search" autocomplete="off"
-                       placeholder="Cari nama, kode, atau kategori…"
+                       placeholder="Cari nama, kode, kategori, lokasi, departemen, penanggung jawab, atau status…"
                        @keydown.escape="search = ''"
                        class="block w-full rounded-xl border-gray-200 bg-white py-2.5 pl-9 pr-9 text-sm placeholder:text-gray-400 focus:border-brand-500 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden">
                 <button type="button" x-show="search" x-cloak @click="search = ''; $el.previousElementSibling.focus()"
@@ -82,7 +127,7 @@
                     <span>Tidak ditemukan hasil untuk "<span class="font-medium text-gray-700" x-text="search.trim()"></span>"<span x-show="activeCategory !== 'Semua'"> di kategori <span class="font-medium text-gray-700" x-text="activeCategory"></span></span>.</span>
                 </template>
                 <template x-if="!search.trim()">
-                    <span>Coba kata kunci atau kategori lain.</span>
+                    <span>Coba ubah pencarian atau filter.</span>
                 </template>
             </p>
             <button type="button" @click="resetFilters()"
@@ -168,8 +213,8 @@
 
                     <div class="mt-2.5 flex items-center justify-between gap-2">
                         <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold"
-                              :class="item.is_active ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-600'"
-                              x-text="item.is_active ? 'Aktif' : 'Nonaktif'"></span>
+                              :class="statusClass(item.status)"
+                              x-text="item.status_label"></span>
 
                         @if ($canManage)
                             {{-- Hanya untuk admin; aksi tetap diproteksi Policy di backend. --}}
@@ -182,6 +227,13 @@
                                 </button>
                             </div>
                         @endif
+                    </div>
+
+                    <div class="mt-3 flex flex-col gap-1 text-xs text-gray-500">
+                        <p x-text="item.location?.name ? `Lokasi: ${item.location.name}` : 'Lokasi belum ditentukan'"></p>
+                        <p x-text="item.department?.name ? `Departemen: ${item.department.name}` : 'Departemen belum ditentukan'"></p>
+                        <p x-show="item.responsible_user"
+                           x-text="`Penanggung jawab: ${item.responsible_user?.name ?? ''}`"></p>
                     </div>
                 </li>
             </template>
