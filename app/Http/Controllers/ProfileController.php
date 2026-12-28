@@ -48,6 +48,12 @@ class ProfileController extends Controller
 
         $user = $request->user();
 
+        if ($user->responsibleEquipment()->exists()) {
+            return back()->withErrors([
+                'account' => 'Akun tidak dapat dihapus selama masih menjadi penanggung jawab peralatan.',
+            ], 'userDeletion');
+        }
+
         Auth::logout();
 
         $user->delete();

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\EquipmentStatus;
 use App\Models\Category;
 use App\Models\Equipment;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -17,12 +18,12 @@ class EquipmentFactory extends Factory
             'code' => fake()->unique()->bothify('EQ-####'),
             'name' => fake()->words(3, true),
             'category_id' => Category::factory(),
-            'is_active' => true,
+            'status' => EquipmentStatus::Available->value,
         ];
     }
 
     public function inactive(): static
     {
-        return $this->state(fn () => ['is_active' => false]);
+        return $this->state(fn () => ['status' => EquipmentStatus::Inactive->value]);
     }
 }

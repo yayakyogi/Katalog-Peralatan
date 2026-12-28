@@ -18,7 +18,7 @@ function equipmentPayload(Category $category, array $overrides = []): array
         'code' => 'IMG-001',
         'name' => 'Monitor',
         'category_id' => $category->id,
-        'is_active' => '1',
+        'status' => 'available',
     ], $overrides);
 }
 

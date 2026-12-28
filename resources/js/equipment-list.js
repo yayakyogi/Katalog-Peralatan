@@ -20,6 +20,10 @@ class HttpError extends Error {
 
 const SEARCH_PARAM = 'q';
 const CATEGORY_PARAM = 'kategori';
+const LOCATION_PARAM = 'lokasi';
+const DEPARTMENT_PARAM = 'departemen';
+const RESPONSIBLE_USER_PARAM = 'penanggung_jawab';
+const STATUS_PARAM = 'status';
 const ALL_CATEGORIES = 'Semua';
 
 /**
@@ -50,19 +54,31 @@ export default function equipmentList({ endpoint, editUrl, destroyUrl }) {
         selected: null,
         deleting: false,
         activeCategory: ALL_CATEGORIES,
+        activeLocationId: '',
+        activeDepartmentId: '',
+        activeResponsibleUserId: '',
+        activeStatus: '',
         search: '',
 
         init() {
-            // Pulihkan filter dari URL (?q=...&kategori=...), mis. saat halaman
+            // Pulihkan filter dari URL, mis. saat halaman
             // di-refresh atau dibagikan. Kategori divalidasi setelah data dimuat.
             const params = new URLSearchParams(window.location.search);
             this.search = params.get(SEARCH_PARAM) ?? '';
             this.activeCategory = params.get(CATEGORY_PARAM)?.trim() || ALL_CATEGORIES;
+            this.activeLocationId = params.get(LOCATION_PARAM) ?? '';
+            this.activeDepartmentId = params.get(DEPARTMENT_PARAM) ?? '';
+            this.activeResponsibleUserId = params.get(RESPONSIBLE_USER_PARAM) ?? '';
+            this.activeStatus = params.get(STATUS_PARAM) ?? '';
 
             this.$watch('search', (value) => syncParamToUrl(SEARCH_PARAM, value.trim()));
             this.$watch('activeCategory', (value) => {
                 syncParamToUrl(CATEGORY_PARAM, value === ALL_CATEGORIES ? '' : value);
             });
+            this.$watch('activeLocationId', (value) => syncParamToUrl(LOCATION_PARAM, value));
+            this.$watch('activeDepartmentId', (value) => syncParamToUrl(DEPARTMENT_PARAM, value));
+            this.$watch('activeResponsibleUserId', (value) => syncParamToUrl(RESPONSIBLE_USER_PARAM, value));
+            this.$watch('activeStatus', (value) => syncParamToUrl(STATUS_PARAM, value));
 
             this.load();
         },
@@ -90,6 +106,7 @@ export default function equipmentList({ endpoint, editUrl, destroyUrl }) {
                 this.items = Array.isArray(payload.data) ? payload.data : [];
 
                 this.normalizeActiveCategory();
+                this.normalizeFilters();
                 this.status = 'ready';
             } catch (error) {
                 this.errorMessage = error instanceof HttpError
@@ -106,11 +123,46 @@ export default function equipmentList({ endpoint, editUrl, destroyUrl }) {
             return [...new Set(this.items.map((item) => item.category.name))];
         },
 
-        get isFiltering() {
-            return this.activeCategory !== ALL_CATEGORIES || this.search.trim() !== '';
+        get locations() {
+            return [...new Map(
+                this.items
+                    .filter((item) => item.location)
+                    .map((item) => [String(item.location.id), item.location]),
+            ).values()];
         },
 
-        /** Gabungan filter kategori + pencarian (nama, kode, kategori), tanpa membedakan huruf besar/kecil. */
+        get departments() {
+            return [...new Map(
+                this.items
+                    .filter((item) => item.department)
+                    .map((item) => [String(item.department.id), item.department]),
+            ).values()];
+        },
+
+        get responsibleUsers() {
+            return [...new Map(
+                this.items
+                    .filter((item) => item.responsible_user)
+                    .map((item) => [String(item.responsible_user.id), item.responsible_user]),
+            ).values()];
+        },
+
+        get statuses() {
+            return [...new Map(
+                this.items.map((item) => [item.status, item.status_label]),
+            )].map(([value, label]) => ({ value, label }));
+        },
+
+        get isFiltering() {
+            return this.activeCategory !== ALL_CATEGORIES
+                || this.activeLocationId !== ''
+                || this.activeDepartmentId !== ''
+                || this.activeResponsibleUserId !== ''
+                || this.activeStatus !== ''
+                || this.search.trim() !== '';
+        },
+
+        /** Gabungkan seluruh filter katalog dan pencarian teks tanpa membedakan huruf besar/kecil. */
         get filteredItems() {
             const keywords = this.search.toLowerCase().split(/\s+/).filter(Boolean);
 
@@ -119,7 +171,29 @@ export default function equipmentList({ endpoint, editUrl, destroyUrl }) {
                     return false;
                 }
 
-                const haystack = `${item.name} ${item.code} ${item.category.name}`.toLowerCase();
+                if (this.activeLocationId && String(item.location?.id ?? '') !== this.activeLocationId) {
+                    return false;
+                }
+
+                if (this.activeDepartmentId && String(item.department?.id ?? '') !== this.activeDepartmentId) {
+                    return false;
+                }
+
+                if (this.activeResponsibleUserId && String(item.responsible_user?.id ?? '') !== this.activeResponsibleUserId) {
+                    return false;
+                }
+
+                if (this.activeStatus && item.status !== this.activeStatus) {
+                    return false;
+                }
+
+                const searchableValues = [
+                    item.location?.name,
+                    item.department?.name,
+                    item.responsible_user?.name,
+                    item.status_label,
+                ].filter(Boolean).join(' ');
+                const haystack = `${item.name} ${item.code} ${item.category.name} ${searchableValues}`.toLowerCase();
 
                 return keywords.every((keyword) => haystack.includes(keyword));
             });
@@ -148,9 +222,42 @@ export default function equipmentList({ endpoint, editUrl, destroyUrl }) {
             this.activeCategory = this.categories.find((name) => name.toLowerCase() === wanted) ?? ALL_CATEGORIES;
         },
 
+        normalizeFilters() {
+            if (!this.locations.some((location) => String(location.id) === this.activeLocationId)) {
+                this.activeLocationId = '';
+            }
+
+            if (!this.departments.some((department) => String(department.id) === this.activeDepartmentId)) {
+                this.activeDepartmentId = '';
+            }
+
+            if (!this.responsibleUsers.some((user) => String(user.id) === this.activeResponsibleUserId)) {
+                this.activeResponsibleUserId = '';
+            }
+
+            if (!this.statuses.some((status) => status.value === this.activeStatus)) {
+                this.activeStatus = '';
+            }
+        },
+
         resetFilters() {
             this.search = '';
             this.activeCategory = ALL_CATEGORIES;
+            this.activeLocationId = '';
+            this.activeDepartmentId = '';
+            this.activeResponsibleUserId = '';
+            this.activeStatus = '';
+        },
+
+        statusClass(status) {
+            return {
+                available: 'bg-green-50 text-green-700',
+                borrowed: 'bg-blue-50 text-blue-700',
+                maintenance: 'bg-amber-50 text-amber-700',
+                broken: 'bg-red-50 text-red-700',
+                lost: 'bg-gray-100 text-gray-700',
+                inactive: 'bg-gray-100 text-gray-600',
+            }[status] ?? 'bg-gray-100 text-gray-600';
         },
 
         /** Inisial kategori untuk placeholder kartu, mis. "Perangkat IT" -> "PE". */

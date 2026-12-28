@@ -19,7 +19,7 @@ it('menolak code duplikat saat tambah', function () {
             'code' => 'DUP-001',
             'name' => 'Barang Lain',
             'category_id' => $this->category->id,
-            'is_active' => '1',
+            'status' => 'available',
         ])
         ->assertRedirect(route('equipment.create'))
         ->assertSessionHasErrors(['code' => 'Kode sudah dipakai peralatan lain.'])
@@ -36,7 +36,7 @@ it('menolak code yang sudah dipakai peralatan lain saat ubah', function () {
         'code' => 'TAKEN',
         'name' => $equipment->name,
         'category_id' => $this->category->id,
-        'is_active' => '1',
+        'status' => 'available',
     ])->assertSessionHasErrors('code');
 
     expect($equipment->fresh()->code)->toBe('MINE');
@@ -52,7 +52,7 @@ it('tetap berhasil update tanpa mengubah code', function () {
         'code' => 'SAME-001',
         'name' => 'Nama Baru',
         'category_id' => $this->category->id,
-        'is_active' => '1',
+        'status' => 'available',
     ])
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('equipment.index'))
@@ -69,6 +69,7 @@ it('mewajibkan code, nama, dan kategori dengan pesan berbahasa Indonesia', funct
             'code' => 'Kode wajib diisi.',
             'name' => 'Nama peralatan wajib diisi.',
             'category_id' => 'Kategori wajib dipilih.',
+            'status' => 'Status peralatan wajib dipilih.',
         ]);
 });
 
@@ -77,6 +78,7 @@ it('menolak kategori yang tidak ada', function () {
         'code' => 'EQ-X',
         'name' => 'Barang',
         'category_id' => 999999,
+        'status' => 'available',
     ])->assertSessionHasErrors(['category_id' => 'Kategori yang dipilih tidak ditemukan.']);
 });
 
@@ -91,6 +93,7 @@ it('menyeragamkan code menjadi huruf besar tanpa spasi di awal/akhir', function 
         'code' => '  elk-099 ',
         'name' => 'Proyektor Baru',
         'category_id' => $this->category->id,
+        'status' => 'available',
     ])->assertSessionHasNoErrors();
 
     expect(Equipment::sole()->code)->toBe('ELK-099');
@@ -104,12 +107,14 @@ it('menolak code yang sama walaupun beda huruf besar/kecil', function () {
         'code' => 'dup-002',
         'name' => 'Duplikat',
         'category_id' => $this->category->id,
+        'status' => 'available',
     ])->assertSessionHasErrors(['code' => 'Kode sudah dipakai peralatan lain.']);
 
     $this->put(route('equipment.update', $other), [
         'code' => 'Dup-002',
         'name' => $other->name,
         'category_id' => $this->category->id,
+        'status' => 'available',
     ])->assertSessionHasErrors(['code' => 'Kode sudah dipakai peralatan lain.']);
 
     expect(Equipment::count())->toBe(2)
@@ -124,7 +129,7 @@ it('menampilkan error di field code bila code bentrok saat disimpan bersamaan', 
             'code' => $equipment->code,
             'name' => 'Disimpan request lain',
             'category_id' => $equipment->category_id,
-            'is_active' => true,
+            'status' => 'available',
         ]);
     });
 
@@ -133,6 +138,7 @@ it('menampilkan error di field code bila code bentrok saat disimpan bersamaan', 
             'code' => 'RACE-001',
             'name' => 'Peralatan',
             'category_id' => $this->category->id,
+            'status' => 'available',
         ])
         ->assertRedirect(route('equipment.create'))
         ->assertSessionHasErrors(['code' => 'Kode sudah dipakai peralatan lain.'])

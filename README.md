@@ -21,14 +21,18 @@ Aplikasi katalog peralatan kantor berbasis **Laravel 13**, **MySQL/MariaDB**, Bl
 - Login dengan dua role:
   - **Admin**: tambah, lihat, ubah, hapus peralatan
   - **Viewer**: hanya melihat
+- Admin dapat mengelola kategori, departemen, lokasi, dan penempatan departemen pengguna.
 - Pembatasan akses di backend lewat `EquipmentPolicy` + middleware `can:`. Viewer yang memanggil route create/store/edit/update/destroy langsung mendapat **403 Forbidden**, bahkan sebelum validasi dijalankan.
 - Halaman **daftar** dan **form tambah/ubah** (tanpa halaman detail).
 - Halaman daftar mengambil data lewat `fetch()` ke `GET /api/equipment`, lengkap dengan state *loading*, *data kosong*, dan *gagal memuat* (dengan tombol coba lagi).
+- Katalog dapat difilter menurut kategori, lokasi, departemen, penanggung jawab, dan status; semua filter dapat digabung dengan pencarian dan disimpan di URL.
+- Status peralatan: tersedia, dipinjam, dalam perawatan, rusak, hilang, atau nonaktif. Admin dapat mengubah status secara langsung; riwayat/transisi status belum dicatat.
+- Lokasi dan departemen adalah master data admin. Menonaktifkan master data tidak menghapus assignment yang sudah ada.
 - Validasi dengan Form Request terpisah (`StoreEquipmentRequest`, `UpdateEquipmentRequest`), pesan berbahasa Indonesia di bawah tiap field, input lama tetap terisi.
 - `code` unik di level validasi **dan** database (constraint `UNIQUE`).
 - Gambar peralatan opsional (JPG/PNG/WEBP, maks. 2 MB) dengan pratinjau di form. Gambar bisa diganti atau dihapus, dan file lama ikut dibersihkan dari storage.
 - Flash message setelah tambah/ubah/hapus, serta modal konfirmasi sebelum menghapus.
-- Tampilan responsif: tabel di desktop, kartu di mobile.
+- Tampilan katalog responsif berbasis kartu.
 - Registrasi publik dinonaktifkan; akun hanya dibuat lewat seeder.
 
 ## Kebutuhan Sistem
@@ -100,6 +104,7 @@ php artisan storage:link
 Seeder akan membuat:
 - 2 akun demo (admin & viewer)
 - 4 kategori: Elektronik, Furnitur, ATK, Perangkat IT
+- 3 departemen dan 2 lokasi contoh
 - 7 contoh data peralatan
 
 ## Penyimpanan Gambar di Cloudflare R2
@@ -148,15 +153,22 @@ Test fitur utama ada di `tests/Feature`:
 | `EquipmentAuthorizationTest.php` | Tamu diarahkan ke login; viewer mendapat **403** pada create/store/edit/update/destroy (termasuk store dengan data tidak valid); admin dapat CRUD; tidak ada halaman detail |
 | `EquipmentValidationTest.php` | Code duplikat ditolak saat tambah & ubah; **update tanpa mengubah code tetap berhasil**; pesan wajib-isi berbahasa Indonesia; kategori harus ada; constraint `UNIQUE` di database |
 | `EquipmentImageTest.php` | Upload gambar saat tambah; tolak file non-gambar & > 2 MB; ganti gambar menghapus file lama; gambar dipertahankan bila tidak diganti; opsi hapus gambar; file terhapus saat peralatan dihapus; `image_url` di API; viewer 403 |
-| `EquipmentApiTest.php` | `GET /api/equipment` tanpa login → **401 JSON** (dengan/tanpa header `Accept`); dengan login (admin & viewer) → **200** + struktur JSON benar; data kosong; eager loading kategori (tanpa N+1) |
+| `EquipmentApiTest.php` | `GET /api/equipment` tanpa login → **401 JSON** (dengan/tanpa header `Accept`); dengan login (admin & viewer) → **200** + struktur JSON lokasi/departemen/penanggung jawab/status; data kosong; eager loading relasi (tanpa N+1) |
+| `EquipmentLocationStatusTest.php` | Lokasi opsional, validasi status dan lokasi nonaktif, mempertahankan lokasi saat ini setelah dinonaktifkan, status dapat diubah langsung, filter katalog |
+| `EquipmentAssignmentTest.php` | Assignment departemen/penanggung jawab tetap cocok, termasuk saat master departemen dinonaktifkan |
+| `tests/JavaScript/equipment-list.test.js` | Menggabungkan filter lokasi, departemen, penanggung jawab, status, kategori, dan pencarian |
 
 ## Skema Database
 
 | Tabel | Kolom |
 |---|---|
-| `users` | kolom bawaan Breeze + `role` ENUM(`admin`, `viewer`) default `viewer` |
+| `users` | kolom bawaan Breeze + `role` ENUM(`admin`, `viewer`) default `viewer`; `department_id` nullable (FK → `departments.id`, `ON DELETE RESTRICT`) |
 | `categories` | `id`, `name` (unik), timestamps |
-| `equipment` | `id`, `code` (**UNIQUE**), `name`, `image_path` (nullable), `image_disk` (nullable; default lama memakai `public`), `category_id` (FK → `categories.id`, `ON DELETE RESTRICT`), `is_active` (boolean, default `true`), timestamps |
+| `departments` | `id`, `name` (unik), `is_active`, timestamps |
+| `locations` | `id`, `name` (unik), `is_active`, timestamps; nama lokasi berbentuk satu label datar, misalnya `Ruang 203` |
+| `equipment` | `id`, `code` (**UNIQUE**), `name`, `image_path` (nullable), `image_disk` (nullable; default lama memakai `public`), `category_id` (FK → `categories.id`, `ON DELETE RESTRICT`), `location_id` nullable (FK → `locations.id`, `ON DELETE RESTRICT`), `department_id` nullable (FK → `departments.id`, `ON DELETE RESTRICT`), `responsible_user_id` nullable (FK → `users.id`, `ON DELETE RESTRICT`), `status` string: `available`, `borrowed`, `maintenance`, `broken`, `lost`, atau `inactive`, timestamps |
+
+Nilai `is_active` peralatan yang lama dimigrasikan menjadi status `available` (true) atau `inactive` (false). Status lain dapat langsung dipilih admin; belum ada aturan transisi atau riwayat status.
 
 ## Route
 
@@ -170,6 +182,12 @@ Test fitur utama ada di `tests/Feature`:
 | GET | `/equipment/{equipment}/edit` | `equipment.edit` | `can:update` (admin) |
 | PUT/PATCH | `/equipment/{equipment}` | `equipment.update` | `can:update` (admin) |
 | DELETE | `/equipment/{equipment}` | `equipment.destroy` | `can:delete` (admin) |
+| GET | `/departments`, `/departments/create`, `/departments/{department}/edit` | `departments.*` | Admin |
+| POST, PUT/PATCH | `/departments`, `/departments/{department}` | `departments.*` | Admin |
+| GET | `/locations`, `/locations/create`, `/locations/{location}/edit` | `locations.*` | Admin |
+| POST, PUT/PATCH | `/locations`, `/locations/{location}` | `locations.*` | Admin |
+| GET | `/users/departments`, `/users/{user}/department` | `users.departments.*` | Admin |
+| PUT | `/users/{user}/department` | `users.department.update` | Admin |
 
 **API**:
 
@@ -187,8 +205,12 @@ Contoh respons `GET /api/equipment`:
       "code": "PIT-001",
       "name": "Laptop Lenovo ThinkPad E14",
       "image_url": "http://localhost:8000/storage/equipment/xYz123.jpg",
-      "is_active": true,
+      "status": "available",
+      "status_label": "Tersedia",
       "category": { "id": 4, "name": "Perangkat IT" },
+      "location": null,
+      "department": null,
+      "responsible_user": null,
       "created_at": "2026-12-16T03:48:55+00:00",
       "updated_at": "2026-12-16T03:48:55+00:00"
     }
@@ -205,17 +227,20 @@ Content-Type: application/json
 {"message":"Unauthenticated."}
 ```
 
+Filter katalog diperbarui tanpa reload dan tersimpan sebagai query URL, misalnya `?q=laptop&kategori=Perangkat+IT&lokasi=2&departemen=1&penanggung_jawab=4&status=available`.
+
 ## Struktur Kode Penting
 
 ```
 app/
 ├── Enums/UserRole.php
+├── Enums/EquipmentStatus.php
 ├── Http/
 │   ├── Controllers/EquipmentController.php        # CRUD web (tipis) + middleware can:
 │   ├── Controllers/Api/EquipmentController.php    # GET /api/equipment
 │   ├── Requests/{Equipment,StoreEquipment,UpdateEquipment}Request.php
 │   └── Resources/EquipmentResource.php
-├── Models/{User,Category,Equipment}.php
+├── Models/{User,Category,Department,Location,Equipment}.php
 └── Policies/EquipmentPolicy.php
 bootstrap/app.php                                   # statefulApi() + render JSON untuk /api/*
 resources/

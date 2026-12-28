@@ -21,11 +21,24 @@ class EquipmentResource extends JsonResource
             'code' => $this->code,
             'name' => $this->name,
             'image_url' => $this->image_url,
-            'is_active' => $this->is_active,
+            'status' => $this->status->value,
+            'status_label' => $this->status->label(),
             'category' => [
                 'id' => $this->category_id,
                 'name' => $this->whenLoaded('category', fn () => $this->category->name),
             ],
+            'location' => $this->whenLoaded('location', fn () => $this->location === null ? null : [
+                'id' => $this->location->id,
+                'name' => $this->location->name,
+            ]),
+            'department' => $this->whenLoaded('department', fn () => $this->department === null ? null : [
+                'id' => $this->department->id,
+                'name' => $this->department->name,
+            ]),
+            'responsible_user' => $this->whenLoaded('responsibleUser', fn () => $this->responsibleUser === null ? null : [
+                'id' => $this->responsibleUser->id,
+                'name' => $this->responsibleUser->name,
+            ]),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

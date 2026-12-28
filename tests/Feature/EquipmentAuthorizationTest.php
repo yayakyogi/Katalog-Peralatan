@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EquipmentStatus;
 use App\Models\Category;
 use App\Models\Equipment;
 use App\Models\User;
@@ -15,7 +16,7 @@ function validPayload(Category $category, array $overrides = []): array
         'code' => 'EQ-NEW',
         'name' => 'Monitor 24 inci',
         'category_id' => $category->id,
-        'is_active' => '1',
+        'status' => 'available',
     ], $overrides);
 }
 
@@ -124,22 +125,22 @@ describe('admin', function () {
             'code' => 'EQ-NEW',
             'name' => 'Monitor 24 inci',
             'category_id' => $this->category->id,
-            'is_active' => true,
+            'status' => 'available',
         ]);
     });
 
-    it('menyimpan status nonaktif saat checkbox tidak dicentang', function () {
-        $this->post(route('equipment.store'), validPayload($this->category, ['is_active' => '0']))
+    it('menyimpan status nonaktif yang dipilih', function () {
+        $this->post(route('equipment.store'), validPayload($this->category, ['status' => 'inactive']))
             ->assertRedirect(route('equipment.index'));
 
-        expect(Equipment::firstWhere('code', 'EQ-NEW')->is_active)->toBeFalse();
+        expect(Equipment::firstWhere('code', 'EQ-NEW')->status->value)->toBe('inactive');
     });
 
     it('dapat mengubah peralatan', function () {
         $this->put(route('equipment.update', $this->equipment), validPayload($this->category, [
             'code' => 'EQ-001-B',
             'name' => 'Nama Baru',
-            'is_active' => '0',
+            'status' => 'inactive',
         ]))
             ->assertRedirect(route('equipment.index'))
             ->assertSessionHas('success');
@@ -147,7 +148,7 @@ describe('admin', function () {
         expect($this->equipment->fresh())
             ->code->toBe('EQ-001-B')
             ->name->toBe('Nama Baru')
-            ->is_active->toBeFalse();
+            ->status->toBe(EquipmentStatus::Inactive);
     });
 
     it('dapat menghapus peralatan', function () {

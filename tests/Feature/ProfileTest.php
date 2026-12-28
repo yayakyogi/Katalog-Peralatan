@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Department;
+use App\Models\Equipment;
 use App\Models\User;
 
 test('profile page is displayed', function () {
@@ -82,4 +84,28 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect('/profile');
 
     $this->assertNotNull($user->fresh());
+});
+
+test('account deletion is blocked while the user is responsible for equipment', function () {
+    $department = Department::factory()->create();
+    $user = User::factory()->for($department)->create();
+    $equipment = Equipment::factory()
+        ->for($department)
+        ->for($user, 'responsibleUser')
+        ->create();
+
+    $response = $this
+        ->followingRedirects()
+        ->actingAs($user)
+        ->from('/profile')
+        ->delete('/profile', [
+            'password' => 'password',
+        ]);
+
+    $response
+        ->assertOk()
+        ->assertSee('Akun tidak dapat dihapus selama masih menjadi penanggung jawab peralatan.');
+
+    $this->assertModelExists($user);
+    $this->assertModelExists($equipment);
 });

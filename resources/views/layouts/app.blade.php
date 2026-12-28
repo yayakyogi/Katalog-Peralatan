@@ -16,15 +16,17 @@
         <div class="min-h-screen bg-canvas">
             @include('layouts.navigation')
 
-            @isset($header)
-                <header class="mx-auto max-w-7xl px-4 pt-8 sm:px-8">
-                    {{ $header }}
-                </header>
-            @endisset
+            <div class="pt-16 lg:pl-64">
+                @isset($header)
+                    <header class="mx-auto max-w-7xl px-4 pt-20 sm:px-8 lg:pt-8">
+                        {{ $header }}
+                    </header>
+                @endisset
 
-            <main>
-                {{ $slot }}
-            </main>
+                <main>
+                    {{ $slot }}
+                </main>
+            </div>
         </div>
     </body>
 </html>

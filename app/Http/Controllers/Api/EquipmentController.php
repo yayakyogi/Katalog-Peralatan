@@ -12,7 +12,12 @@ class EquipmentController extends Controller
     public function index(): AnonymousResourceCollection
     {
         $equipment = Equipment::query()
-            ->with('category:id,name') // eager loading, hindari N+1
+            ->with([
+                'category:id,name',
+                'location:id,name',
+                'department:id,name',
+                'responsibleUser:id,name',
+            ])
             ->latest()
             ->latest('id')
             ->get();
